@@ -1288,7 +1288,7 @@ const struct exynos_panel_desc google_ak3b = {
 	/* supported HDR format bitmask : 1(DOLBY_VISION), 2(HDR10), 3(HLG) */
 	.hdr_formats = BIT(2) | BIT(3),
 	.max_luminance = 14000000,
-	.max_avg_luminance = 1200000,
+	.max_avg_luminance = 14000000,
 	.min_luminance = 5,
 	.keep_atc_on_for_op = true,
 	.bl_range = ak3b_bl_range,

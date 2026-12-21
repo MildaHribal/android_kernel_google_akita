@@ -9,5 +9,9 @@ export KERNEL_SRC := $(srctree)/google-modules
 export ROOT_DIR := $(srctree)
 
 obj-$(CONFIG_SOC_ZUMAPRO) += comet/display/
+ifdef CONFIG_BOARD_GOOGLE_AKITA
+obj-y += akita/display/
+else
 obj-$(CONFIG_SOC_ZUMA) += shusky/display/
+endif
 obj-$(CONFIG_SOC_GS201) += lynx/display/

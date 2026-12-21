@@ -36,7 +36,9 @@ obj-y += video/gchips/
 ifdef CONFIG_SOC_ZUMA
 # zuma and zumapro
 obj-y += hdcp/samsung/
+ifndef CONFIG_BOARD_GOOGLE_AKITA
 obj-y += uwb/qorvo/qm35/qm35s/
+endif
 endif
 
 ifdef CONFIG_SOC_ZUMAPRO
@@ -68,8 +70,18 @@ obj-y += wlan/wcn6740/cnss2/
 obj-y += wlan/wcn6740/wlan/qcacld-3.0/
 else ifdef CONFIG_SOC_ZUMA
 # zuma
+ifdef CONFIG_BOARD_GOOGLE_AKITA
+obj-y += amplifiers/tas256x/
+ifneq ($(wildcard $(srctree)/$(src)/wlan/bcm4383/Kbuild $(srctree)/$(src)/wlan/bcm4383/Makefile),)
+obj-y += wlan/bcm4383/
+else
+$(warning wlan/bcm4383 missing, building wlan/bcm4398 instead)
+obj-y += wlan/bcm4398/
+endif
+else
 obj-y += touch/fts/ftm5/
 obj-y += wlan/bcm4398/
+endif
 endif
 endif
 
