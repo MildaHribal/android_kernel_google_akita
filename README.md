@@ -1,150 +1,69 @@
-# How do I submit patches to Android Common Kernels
+# Sultan kernel for the Pixel 8a (akita)
 
-1. BEST: Make all of your changes to upstream Linux. If appropriate, backport to the stable releases.
-   These patches will be merged automatically in the corresponding common kernels. If the patch is already
-   in upstream Linux, post a backport of the patch that conforms to the patch requirements below.
-   - Do not send patches upstream that contain only symbol exports. To be considered for upstream Linux,
-additions of `EXPORT_SYMBOL_GPL()` require an in-tree modular driver that uses the symbol -- so include
-the new driver or changes to an existing driver in the same patchset as the export.
-   - When sending patches upstream, the commit message must contain a clear case for why the patch
-is needed and beneficial to the community. Enabling out-of-tree drivers or functionality is not
-not a persuasive case.
+This is the Sultan kernel ported to the Pixel 8a. The original supports the Pixel 7, 8 and 9 series, but not the 8a.
 
-2. LESS GOOD: Develop your patches out-of-tree (from an upstream Linux point-of-view). Unless these are
-   fixing an Android-specific bug, these are very unlikely to be accepted unless they have been
-   coordinated with kernel-team@android.com. If you want to proceed, post a patch that conforms to the
-   patch requirements below.
+It is based on the `17.0.0-cp4a` branch of [Ante0's fork](https://github.com/Ante0/android_kernel_google_tensynos), which follows [kerneltoast's Sultan kernel](https://github.com/kerneltoast/android_kernel_google_tensynos) and adds the changes needed for Android 17 QPR2.
 
-# Common Kernel patch requirements
+- Linux 6.1.145, Android 17 (tested on CP4A.261105.040.A1)
+- KernelSU-Next and SUSFS built in
+- Everything is built into the kernel image, there are no loadable modules
 
-- All patches must conform to the Linux kernel coding standards and pass `scripts/checkpatch.pl`
-- Patches shall not break gki_defconfig or allmodconfig builds for arm, arm64, x86, x86_64 architectures
-(see  https://source.android.com/setup/build/building-kernels)
-- If the patch is not merged from an upstream branch, the subject must be tagged with the type of patch:
-`UPSTREAM:`, `BACKPORT:`, `FROMGIT:`, `FROMLIST:`, or `ANDROID:`.
-- All patches must have a `Change-Id:` tag (see https://gerrit-review.googlesource.com/Documentation/user-changeid.html)
-- If an Android bug has been assigned, there must be a `Bug:` tag.
-- All patches must have a `Signed-off-by:` tag by the author and the submitter
+## What I changed for the 8a
 
-Additional requirements are listed below based on patch type
+The 8a uses the same Tensor G3 as the Pixel 8, so most of the kernel works as it is. The differences are in the parts around it:
 
-## Requirements for backports from mainline Linux: `UPSTREAM:`, `BACKPORT:`
+- **Board option.** `CONFIG_BOARD_GOOGLE_AKITA` in the zuma Kconfig picks the 8a drivers. The Pixel 8 stays the default.
+- **Display.** Builds the 8a panel drivers (`ak3a`, `ak3b`) instead of the Pixel 8 ones.
+- **WiFi.** The 8a has a bcm4383 instead of the bcm4398. The driver was already in the tree, but had to be changed to build into the kernel. I also carried over the changes Sultan made to the bcm4398 driver.
+- **Audio.** Adds the tas256x amplifier driver.
+- **Left out.** The FTS touch and UWB drivers, because the 8a doesn't have that hardware.
+- **Config.** `akita_defconfig` is `zuma_defconfig` with the changes above and MGLRU turned on.
 
-- If the patch is a cherry-pick from Linux mainline with no changes at all
-    - tag the patch subject with `UPSTREAM:`.
-    - add upstream commit information with a `(cherry picked from commit ...)` line
-    - Example:
-        - if the upstream commit message is
-```
-        important patch from upstream
+My first build was based on the older `17.0.0-cp2a` branch and booted to a black screen. It looked like a display problem, but the cause was memory management: Android 17 QPR2 needs PSI, and without it `lmkd` keeps crashing and SystemUI never starts. The `cp4a` branch already has this fixed.
 
-        This is the detailed description of the important patch
+## Status
 
-        Signed-off-by: Fred Jones <fred.jones@foo.org>
-```
->- then Joe Smith would upload the patch for the common kernel as
-```
-        UPSTREAM: important patch from upstream
+I use it on my own 8a, which has the `ak3b` panel. Display, touch, WiFi, LTE, VoLTE, cameras and root work. I haven't been able to test the `ak3a` panel.
 
-        This is the detailed description of the important patch
+Idle battery drain on my phone is high. It was just as high with the kernel I used before, and I haven't found the cause yet.
 
-        Signed-off-by: Fred Jones <fred.jones@foo.org>
+## Building
 
-        Bug: 135791357
-        Change-Id: I4caaaa566ea080fa148c5e768bb1a0b6f7201c01
-        (cherry picked from commit c31e73121f4c1ec41143423ac6ce3ce6dafdcec1)
-        Signed-off-by: Joe Smith <joe.smith@foo.org>
+You need an aarch64 GCC. I use the 14.2.0 nolibc build from [kernel.org](https://mirrors.edge.kernel.org/pub/tools/crosstool/).
+
+```sh
+export ARCH=arm64 CROSS_COMPILE=aarch64-linux-
+make O=out akita_defconfig
+make O=out -j$(nproc)
+cat out/google-devices/zuma/dts/*.dtb > dtb
 ```
 
-- If the patch requires any changes from the upstream version, tag the patch with `BACKPORT:`
-instead of `UPSTREAM:`.
-    - use the same tags as `UPSTREAM:`
-    - add comments about the changes under the `(cherry picked from commit ...)` line
-    - Example:
-```
-        BACKPORT: important patch from upstream
+The kernel ends up in `out/arch/arm64/boot/Image.lz4`.
 
-        This is the detailed description of the important patch
+## Installing
 
-        Signed-off-by: Fred Jones <fred.jones@foo.org>
+You need an unlocked bootloader. Back up your current `boot` and `vendor_kernel_boot` first.
 
-        Bug: 135791357
-        Change-Id: I4caaaa566ea080fa148c5e768bb1a0b6f7201c01
-        (cherry picked from commit c31e73121f4c1ec41143423ac6ce3ce6dafdcec1)
-        [joe: Resolved minor conflict in drivers/foo/bar.c ]
-        Signed-off-by: Joe Smith <joe.smith@foo.org>
+Take `boot.img` and `vendor_kernel_boot.img` from the [factory image](https://developers.google.com/android/images) that matches your build. With magiskboot, replace the kernel in `boot.img` with `Image.lz4` and the dtb in `vendor_kernel_boot.img` with the `dtb` file from above. Then flash both:
+
+```sh
+fastboot flash boot boot.img
+fastboot flash vendor_kernel_boot vendor_kernel_boot.img
 ```
 
-## Requirements for other backports: `FROMGIT:`, `FROMLIST:`,
+Leave `dtbo` stock. To go back, flash the original two images.
 
-- If the patch has been merged into an upstream maintainer tree, but has not yet
-been merged into Linux mainline
-    - tag the patch subject with `FROMGIT:`
-    - add info on where the patch came from as `(cherry picked from commit <sha1> <repo> <branch>)`. This
-must be a stable maintainer branch (not rebased, so don't use `linux-next` for example).
-    - if changes were required, use `BACKPORT: FROMGIT:`
-    - Example:
-        - if the commit message in the maintainer tree is
-```
-        important patch from upstream
+For root, install a KernelSU-Next manager built from the `dev` branch. The 3.4.2 release doesn't match the KernelSU version in this kernel, and modules won't load with it.
 
-        This is the detailed description of the important patch
+Flash at your own risk.
 
-        Signed-off-by: Fred Jones <fred.jones@foo.org>
-```
->- then Joe Smith would upload the patch for the common kernel as
-```
-        FROMGIT: important patch from upstream
+## Credits
 
-        This is the detailed description of the important patch
+- [kerneltoast](https://github.com/kerneltoast/android_kernel_google_tensynos) (Sultan Alsawaf) for the Sultan kernel
+- [Ante0](https://github.com/Ante0/android_kernel_google_tensynos) for the Android 17 branch and the [KernelSU patches](https://github.com/Ante0/kernel_patches)
+- [KernelSU-Next](https://github.com/KernelSU-Next/KernelSU-Next)
+- [SUSFS](https://gitlab.com/simonpunk/susfs4ksu) by simonpunk
+- [NoMount](https://github.com/maxsteeel/nomount) by maxsteeel
+- [LeeGarChat](https://github.com/leegarchat/twrp_device_google_pixels) for the OTG host shim
 
-        Signed-off-by: Fred Jones <fred.jones@foo.org>
-
-        Bug: 135791357
-        (cherry picked from commit 878a2fd9de10b03d11d2f622250285c7e63deace
-         https://git.kernel.org/pub/scm/linux/kernel/git/foo/bar.git test-branch)
-        Change-Id: I4caaaa566ea080fa148c5e768bb1a0b6f7201c01
-        Signed-off-by: Joe Smith <joe.smith@foo.org>
-```
-
-
-- If the patch has been submitted to LKML, but not accepted into any maintainer tree
-    - tag the patch subject with `FROMLIST:`
-    - add a `Link:` tag with a link to the submittal on lore.kernel.org
-    - add a `Bug:` tag with the Android bug (required for patches not accepted into
-a maintainer tree)
-    - if changes were required, use `BACKPORT: FROMLIST:`
-    - Example:
-```
-        FROMLIST: important patch from upstream
-
-        This is the detailed description of the important patch
-
-        Signed-off-by: Fred Jones <fred.jones@foo.org>
-
-        Bug: 135791357
-        Link: https://lore.kernel.org/lkml/20190619171517.GA17557@someone.com/
-        Change-Id: I4caaaa566ea080fa148c5e768bb1a0b6f7201c01
-        Signed-off-by: Joe Smith <joe.smith@foo.org>
-```
-
-## Requirements for Android-specific patches: `ANDROID:`
-
-- If the patch is fixing a bug to Android-specific code
-    - tag the patch subject with `ANDROID:`
-    - add a `Fixes:` tag that cites the patch with the bug
-    - Example:
-```
-        ANDROID: fix android-specific bug in foobar.c
-
-        This is the detailed description of the important fix
-
-        Fixes: 1234abcd2468 ("foobar: add cool feature")
-        Change-Id: I4caaaa566ea080fa148c5e768bb1a0b6f7201c01
-        Signed-off-by: Joe Smith <joe.smith@foo.org>
-```
-
-- If the patch is a new feature
-    - tag the patch subject with `ANDROID:`
-    - add a `Bug:` tag with the Android bug (required for android-specific features)
-
+The kernel is licensed under GPL-2.0, see [COPYING](COPYING).
