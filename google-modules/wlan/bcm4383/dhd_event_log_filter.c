@@ -2318,8 +2318,8 @@ dhd_event_log_filter_serialize(dhd_pub_t *dhdp, char *in_buf, uint32 tot_len, in
 	last_print = ret_buf;
 
 	/* Counters BIG DATA not matched to file yet */
-	get_debug_dump_time(cookie_str);
 #ifdef DHD_LOG_DUMP
+	get_debug_dump_time(cookie_str);
 	dhd_logdump_cookie_save(dhdp, cookie_str, "ECNT");
 #endif
 
@@ -2919,8 +2919,8 @@ dhd_event_log_filter_serialize_bit(dhd_pub_t *dhdp, char *in_buf, uint32 tot_len
 	bits_written = 0;
 
 	/* Counters BIG DATA not matched to file yet */
-	get_debug_dump_time(cookie_str);
 #ifdef DHD_LOG_DUMP
+	get_debug_dump_time(cookie_str);
 	dhd_logdump_cookie_save(dhdp, cookie_str, "ECNT");
 #endif /* DHD_LOG_DUMP */
 

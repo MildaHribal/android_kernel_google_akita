@@ -102,8 +102,8 @@
 
 #ifdef DNGL_AXI_ERROR_LOGGING
 #include <dhd_linux_wq.h>
-#include <dhd_linux.h>
 #endif /* DNGL_AXI_ERROR_LOGGING */
+#include <dhd_linux.h>
 
 #ifdef DHD_PKT_LOGGING
 #include <dhd_pktlog.h>
@@ -368,8 +368,6 @@ static void dhdpcie_pme_stat_clear(dhd_bus_t *bus);
 #if defined(SUPPORT_MULTIPLE_BOARD_REVISION)
 extern void concate_custom_board_revision(char *nv_path);
 #endif /* SUPPORT_MULTIPLE_BOARD_REVISION */
-
-static void dhdpcie_dump_sreng_regs(dhd_bus_t *bus);
 
 /* IOVar table */
 enum {
@@ -1747,7 +1745,9 @@ dhdpcie_cto_recovery_handler(dhd_pub_t *dhd)
 #endif /* DHD_FW_COREDUMP */
 	}
 
+#if defined(DHD_FW_COREDUMP) && defined(DHD_SSSR_DUMP)
 exit:
+#endif /* DHD_FW_COREDUMP && DHD_SSSR_DUMP */
 #ifdef OEM_ANDROID
 #ifdef SUPPORT_LINKDOWN_RECOVERY
 #ifdef CONFIG_ARCH_MSM
@@ -1758,7 +1758,10 @@ exit:
 	/* do not set linkdown if FIS dump collection
 	 * is to be done for CTO
 	 */
-	if (!bus->dhd->collect_fis) {
+#ifdef DHD_SSSR_DUMP
+	if (!bus->dhd->collect_fis)
+#endif /* DHD_SSSR_DUMP */
+	{
 		dhd_bus_set_linkdown(dhd, TRUE);
 	}
 	bus->dhd->hang_reason = HANG_REASON_PCIE_CTO_DETECT;
@@ -3304,10 +3307,12 @@ dhdpcie_advertise_bus_cleanup(dhd_pub_t *dhdp)
 				bcm_bprintf_bypass = FALSE;
 
 				DHD_ERROR(("%s : Did not receive DB7 Ack\n", __FUNCTION__));
+#ifdef DHD_FW_COREDUMP
 				if (dhdp->memdump_enabled) {
 					dhdp->memdump_type = DUMP_TYPE_NO_DB7_ACK;
 					dhdpcie_mem_dump(dhdp->bus);
 				}
+#endif /* DHD_FW_COREDUMP */
 #ifdef WBRC
 				if (dhdp->fw_mode_changed == FALSE) {
 					DHD_ERROR(("%s : Set do_chip_bighammer\n", __FUNCTION__));
@@ -6434,7 +6439,11 @@ dhdpcie_bus_membytes(dhd_bus_t *bus, bool write, dhd_pcie_mem_region_t region,
 	/* if FIS trigerred, allow membytes to go through in order to get
 	 * FIS dumps
 	 */
-	if (!bus->dhd->fis_triggered && (bus->link_state == DHD_PCIE_WLAN_BP_DOWN ||
+	if (
+#ifdef DHD_SSSR_DUMP
+		!bus->dhd->fis_triggered &&
+#endif /* DHD_SSSR_DUMP */
+		(bus->link_state == DHD_PCIE_WLAN_BP_DOWN ||
 		bus->link_state == DHD_PCIE_COMMON_BP_DOWN)) {
 		DHD_ERROR(("%s : wlan/common backplane is down (link_state=%u), skip.\n",
 			__FUNCTION__, bus->link_state));
@@ -15247,6 +15256,7 @@ dhdpcie_wait_readshared_area_addr(dhd_bus_t *bus, uint32 *share_addr)
 
 		bus->dhd->arm_assert_phy_addr = (uint32)-1;
 		if (addr != (uint32)-1) {	/* skip further PCIE reads if read this addr */
+#ifdef DHD_FW_COREDUMP
 			if (bus->dhd->memdump_enabled) {
 #ifdef DHD_SDTC_ETB_DUMP
 				bus->dhd->collect_sdtc = TRUE;
@@ -15256,6 +15266,7 @@ dhdpcie_wait_readshared_area_addr(dhd_bus_t *bus, uint32 *share_addr)
 				bus->dhd->memdump_type = DUMP_TYPE_READ_SHM_FAIL;
 				dhdpcie_mem_dump(bus);
 			}
+#endif /* DHD_FW_COREDUMP */
 		}
 #if defined(NDIS)
 		/* This is a very common code path to catch f/w init failures.
@@ -17031,8 +17042,10 @@ dhd_bus_set_linkdown(dhd_pub_t *dhdp, bool val)
 {
 	if (dhdp && dhdp->bus) {
 		dhdp->bus->is_linkdown = val;
+#ifdef EWP_DACS
 		DHD_PRINT(("%s: pcie_hwhdr_rev = %u\n", __FUNCTION__,
 			dhdp->bus->ewp_hw_info.pcie_hwhdr_rev));
+#endif /* EWP_DACS */
 	}
 }
 
@@ -18268,6 +18281,7 @@ dhd_bus_update_flow_watermark_stats(struct dhd_bus *bus, uint16 flowid, uint16 r
 		bus->flowring_high_watermark[flowid] = num_items;
 }
 
+#ifdef DHD_FW_COREDUMP
 void *
 dhd_bus_get_socram_buf(struct dhd_bus *bus, struct dhd_pub *dhdp)
 {
@@ -18276,6 +18290,7 @@ dhd_bus_get_socram_buf(struct dhd_bus *bus, struct dhd_pub *dhdp)
 #endif /* COEX_CPU */
 	return dhd_get_fwdump_buf(dhdp, bus->ramsize);
 }
+#endif /* DHD_FW_COREDUMP */
 
 void
 dhd_bus_set_signature_path(struct dhd_bus *bus, char *sig_path)

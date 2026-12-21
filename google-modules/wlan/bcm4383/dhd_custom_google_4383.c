@@ -206,6 +206,7 @@ static struct platform_device sscd_dev = {
 		.release       = sscd_release,
 		},
 };
+#endif /* DHD_COREDUMP */
 
 /* Google PCIe interface */
 static int pcie_ch_num = GOOGLE_PCIE_CH_NUM;
@@ -361,6 +362,7 @@ void _pcie_deregister_event(void *plat_info)
 }
 #endif /* !IS_ENABLED(CONFIG_PCI_EXYNOS_GS) */
 
+#ifdef DHD_COREDUMP
 static void sscd_release(struct device *dev)
 {
 	DHD_INFO(("%s: enter\n", __FUNCTION__));
@@ -395,7 +397,7 @@ typedef struct {
 } sku_info_t;
 
 #if defined(BCM4383_CHIP_DEF)
-sku_info_t sku_table[] = {
+static sku_info_t sku_table[] = {
 	{ {"G8HHN"}, {"MMW"} },
 	{ {"GLBW0"}, {"MMW"} },
 	{ {"G6GPR"}, {"ROW"} },
@@ -405,7 +407,7 @@ sku_info_t sku_table[] = {
 	{ {"GKV4X"}, {"NA"} }
 };
 #else
-sku_info_t sku_table[] = {
+static sku_info_t sku_table[] = {
 	{ {"G9S9B"}, {"MMW"} },
 	{ {"G8V0U"}, {"MMW"} },
 	{ {"GFQM1"}, {"MMW"} },
@@ -1571,6 +1573,9 @@ void dhd_plat_report_bh_sched(void *plat_info, int resched)
 	dhd_plat_info_t *p = plat_info;
 	uint64 curr_time_ns;
 	uint64 time_delta_ns;
+
+	if (IS_ENABLED(CONFIG_IRQ_SBALANCE))
+		return;
 
 #if !defined(DHD_CUSTOM_PKT_COUNT_ENABLE)
 	if (resched > 0) {

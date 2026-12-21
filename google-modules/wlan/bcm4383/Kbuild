@@ -20,20 +20,15 @@
 # <<Broadcom-WL-IPTag/Dual:>>
 #
 
-# include main kernel build env for BCMDHD if exists
--include $(BCMDHD_ROOT)/BCMDHD.Kbuild
-ifeq ($(BCMDHD),)
-  GG_REF_PLATFORM=1
-endif
+# Built into vmlinux for akita only
+BCMDHD := 4383
 
 # Path to the module source, KERNEL_SRC is defined for out-of-tree Kbuild
 # and BCMDHD_ROOT is passed as KBUILD_OPTIONS for out-of-tree Makefile
-ifeq ($(KERNEL_SRC),)
-  ifeq ($(srctree),.)
-    BCMDHD_ROOT=$(src)
-  else
-    BCMDHD_ROOT=$(srctree)/$(src)
-  endif
+ifeq ($(srctree),.)
+  BCMDHD_ROOT=$(src)
+else
+  BCMDHD_ROOT=$(srctree)/$(src)
 endif
 
 # For pixel build, unset SOC related configs which are defined in DHD
@@ -51,9 +46,6 @@ endif
 
 DHDCFLAGS += \
   -Wall \
-  -Werror \
-  -Wno-parentheses-equality \
-  -Wno-macro-redefined \
   -Wstrict-prototypes
 
 DHDCFLAGS += --std=gnu17
@@ -83,17 +75,8 @@ ifeq ($(KERNEL_SRC),)
   KBUILD_CFLAGS += -I$(LINUXDIR)/include -I$(CURDIR)
 endif
 
-# wondertap - activate only if wonder folder is present in SDK
-WONDER_DIR=$(ROOT_DIR)/private/google-modules/wlan/wonder
-ifneq ($(wildcard $(WONDER_DIR)),)
-CONFIG_WONDERTAP=y
-  ifeq ($(CONFIG_WONDERTAP),y)
-    DHDCFLAGS += -I$(WONDER_DIR)/include
-    DHDCFLAGS += -DWONDERTAP
-  endif
-else
+# wondertap needs Google's wonder module, which this kernel does not build
 DHDCFLAGS += -DFORCE_DISABLE_WONDERTAP
-endif
 
 DHDOFILES := \
   aiutils.o \
